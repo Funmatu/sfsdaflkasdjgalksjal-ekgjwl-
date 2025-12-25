@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>西国街道・北摂里山 ハイキングガイド</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');
+        body { font-family: 'Inter', sans-serif; }
+        /* スライダーのカスタマイズ */
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #ea580c;
+            border-radius: 50%;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- Lucide Icon Helper (ブラウザ版でReactエラーを避けるためのコンポーネント) ---
+        const Icon = ({ name, size = 16, className = "" }) => {
+            useEffect(() => {
+                lucide.createIcons();
+            }, [name, size, className]);
+            return <i data-lucide={name} style={{ width: size, height: size }} className={className}></i>;
+        };
+
+        // --- Data Definition ---
+        const SCHEDULE_DATA = [
+            { time: "10:00", mins: 600, loc: "阪急宝塚駅", action: "出発", type: "start", desc: "西国街道へ。準備運動を忘れずに。", icon: "navigation" },
+            { time: "10:35", mins: 635, loc: "清荒神清澄寺", action: "通過", type: "point", desc: "参道の賑わいを感じつつ先を急ぎます。", icon: "map-pin" },
+            { time: "11:00", mins: 660, loc: "売布神社", action: "通過", type: "point", desc: "閑静な住宅街の中にある古社。", icon: "map-pin" },
+            { time: "11:20", mins: 680, loc: "中山寺", action: "通過", type: "point", desc: "安産祈願の大きな山門を通過。", icon: "map-pin" },
+            { time: "11:50", mins: 710, loc: "阪急山本駅付近", action: "通過", type: "point", desc: "ここから本格的な登り坂が始まります。", icon: "zap" },
+            { time: "12:30", mins: 750, loc: "満願寺", action: "昼食", type: "food", desc: "「満願寺蕎麦」を堪能。売り切れ注意！", icon: "utensils", highlight: true },
+            { time: "13:15", mins: 795, loc: "満願寺", action: "登山開始", type: "hike", desc: "石切山を経由する登山道へ。13:30がリミット。", icon: "mountain", alert: "13:30限界" },
+            { time: "14:00", mins: 840, loc: "石切山 山頂", action: "通過", type: "mountain", desc: "大阪平野を一望できる最高地点。", icon: "sun" },
+            { time: "14:45", mins: 885, loc: "多田神社", action: "参拝", type: "shrine", desc: "清和源氏発祥の地。歴史的な建築物。", icon: "map-pin" },
+            { time: "15:05", mins: 905, loc: "多田神社", action: "出発", type: "walk", desc: "猪名川沿いから川西市街へ向かいます。", icon: "navigation" },
+            { time: "16:15", mins: 975, loc: "阪急川西能勢口", action: "ゴール", type: "finish", desc: "お疲れ様でした！", icon: "flag" }
+        ];
+
+        const CHECKLIST_ITEMS = [
+            { id: 1, text: "トレッキングシューズ", bold: false },
+            { id: 2, text: "ヘッドライト (日没対策・必須)", bold: true },
+            { id: 3, text: "防寒着 (レイヤリング)", bold: false },
+            { id: 4, text: "YAMAP等の地図アプリ", bold: false },
+            { id: 5, text: "蕎麦屋の営業確認 (072-759-2452)", bold: false },
+            { id: 6, text: "モバイルバッテリー", bold: false },
+        ];
+
+        const App = () => {
+            const [currentTime, setCurrentTime] = useState(600);
+            const [isRealTime, setIsRealTime] = useState(false);
+            const [activeTab, setActiveTab] = useState('timeline');
+            const [checkedItems, setCheckedItems] = useState({});
+
+            useEffect(() => {
+                let interval;
+                if (isRealTime) {
+                    const update = () => {
+                        const now = new Date();
+                        setCurrentTime(now.getHours() * 60 + now.getMinutes());
+                    };
+                    update();
+                    interval = setInterval(update, 10000);
+                }
+                return () => clearInterval(interval);
+            }, [isRealTime]);
+
+            const activeIndex = useMemo(() => {
+                let index = -1;
+                for (let i = 0; i < SCHEDULE_DATA.length; i++) {
+                    if (currentTime >= SCHEDULE_DATA[i].mins) index = i;
+                    else break;
+                }
+                return index;
+            }, [currentTime]);
+
+            const formatTime = (mins) => {
+                const h = Math.floor(mins / 60);
+                const m = mins % 60;
+                return `${h}:${m.toString().padStart(2, '0')}`;
+            };
+
+            const toggleCheck = (id) => {
+                setCheckedItems(prev => ({ ...prev, [id]: !prev[id] }));
+            };
+
+            const currentStatus = useMemo(() => {
+                if (currentTime < SCHEDULE_DATA[0].mins) return { label: "出発前", color: "text-stone-500", advice: "準備を整えましょう。" };
+                if (activeIndex >= SCHEDULE_DATA.length - 1) return { label: "ゴール！", color: "text-green-600", advice: "お疲れ様でした。" };
+                
+                const current = SCHEDULE_DATA[activeIndex];
+                const next = SCHEDULE_DATA[activeIndex + 1];
+                
+                if (currentTime >= 810 && currentTime < 825) {
+                    return { label: "⚠️ 警告: 13:30通過", color: "text-red-600 animate-pulse", advice: "登山中止を検討してください。" };
+                }
+                if (currentTime >= 1013) {
+                    return { label: "🌑 日没", color: "text-orange-600", advice: "ライトを点灯してください。" };
+                }
+                return { 
+                    label: `${current.loc} 付近`, 
+                    color: "text-orange-700", 
+                    advice: `次は ${next.time} 到着予定です。` 
+                };
+            }, [currentTime, activeIndex]);
+
+            return (
+                <div className="min-h-screen bg-stone-50 text-stone-800 pb-24">
+                    <header className="bg-stone-900 text-white p-6 shadow-md">
+                        <div className="max-w-2xl mx-auto flex justify-between items-start">
+                            <div>
+                                <span className="bg-orange-700 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-widest">Dec 27, 2025</span>
+                                <h1 className="text-2xl font-bold mt-1">西国街道・北摂里山</h1>
+                            </div>
+                            <button 
+                                onClick={() => setIsRealTime(!isRealTime)}
+                                className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium transition-colors ${isRealTime ? 'bg-green-600' : 'bg-stone-700 text-stone-300'}`}
+                            >
+                                <Icon name="clock" size={14} /> {isRealTime ? "リアルタイム中" : "手動モード"}
+                            </button>
+                        </div>
+                    </header>
+
+                    <main className="max-w-2xl mx-auto p-4 space-y-4">
+                        {/* Status Card */}
+                        <section className="bg-white rounded-2xl p-5 shadow-sm border border-stone-200">
+                            <div className="flex items-center justify-between mb-4">
+                                <div>
+                                    <span className="text-xs text-stone-400 font-bold uppercase">Current Time</span>
+                                    <div className="text-3xl font-mono font-bold">{formatTime(currentTime)}</div>
+                                </div>
+                                <div className="text-right">
+                                    <span className={`text-lg font-bold block ${currentStatus.color}`}>{currentStatus.label}</span>
+                                    <span className="text-xs text-stone-500 italic">{currentStatus.advice}</span>
+                                </div>
+                            </div>
+                            {!isRealTime && (
+                                <input 
+                                    type="range" min="600" max="1020" step="5"
+                                    value={currentTime}
+                                    onChange={(e) => setCurrentTime(parseInt(e.target.value))}
+                                    className="w-full h-1.5 bg-stone-200 rounded-lg appearance-none cursor-pointer mb-4"
+                                />
+                            )}
+                        </section>
+
+                        {/* Navigation Tabs */}
+                        <div className="flex bg-stone-200 p-1 rounded-xl">
+                            {[
+                                { id: 'timeline', label: '行程', icon: 'map-pin' },
+                                { id: 'checklist', label: '装備', icon: 'check-circle-2' },
+                                { id: 'info', label: '情報', icon: 'info' }
+                            ].map(tab => (
+                                <button
+                                    key={tab.id}
+                                    onClick={() => setActiveTab(tab.id)}
+                                    className={`flex-1 flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-all ${activeTab === tab.id ? 'bg-white text-stone-900 shadow-sm' : 'text-stone-500'}`}
+                                >
+                                    <Icon name={tab.icon} size={16} /> {tab.label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {/* Timeline View */}
+                        {activeTab === 'timeline' && (
+                            <div className="space-y-3">
+                                {SCHEDULE_DATA.map((item, idx) => {
+                                    const isPast = idx < activeIndex;
+                                    const isActive = idx === activeIndex;
+                                    return (
+                                        <div key={idx} className={`flex gap-4 p-4 rounded-xl border bg-white ${isActive ? 'border-orange-500 ring-1 ring-orange-100' : 'border-stone-200'} ${isPast ? 'opacity-50' : ''}`}>
+                                            <div className="flex flex-col items-center">
+                                                <span className="text-xs font-mono font-bold text-stone-400">{item.time}</span>
+                                                <div className={`w-8 h-8 rounded-full flex items-center justify-center mt-1 ${isActive ? 'bg-orange-600 text-white' : 'bg-stone-100 text-stone-500'}`}>
+                                                    <Icon name={item.icon} size={16} />
+                                                </div>
+                                            </div>
+                                            <div className="flex-1">
+                                                <div className="flex justify-between">
+                                                    <h3 className="font-bold">{item.loc}</h3>
+                                                    <span className="text-[10px] font-bold bg-stone-100 px-2 py-0.5 rounded text-stone-500">{item.action}</span>
+                                                </div>
+                                                <p className="text-sm text-stone-600 mt-1">{item.desc}</p>
+                                                {item.alert && <div className="text-[10px] text-red-600 font-bold mt-2">⚠️ {item.alert}</div>}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
+
+                        {/* Checklist View */}
+                        {activeTab === 'checklist' && (
+                            <div className="bg-white rounded-2xl p-6 border border-stone-200 shadow-sm space-y-2">
+                                {CHECKLIST_ITEMS.map(item => (
+                                    <label key={item.id} className="flex items-center gap-3 p-3 rounded-xl hover:bg-stone-50 cursor-pointer">
+                                        <input 
+                                            type="checkbox" 
+                                            checked={!!checkedItems[item.id]} 
+                                            onChange={() => toggleCheck(item.id)}
+                                            className="w-5 h-5 rounded accent-green-600"
+                                        />
+                                        <span className={`text-sm ${item.bold ? 'font-bold underline' : ''} ${checkedItems[item.id] ? 'text-stone-300 line-through' : ''}`}>
+                                            {item.text}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+
+                        {/* Info View */}
+                        {activeTab === 'info' && (
+                            <div className="space-y-4">
+                                <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm">
+                                    <h3 className="font-bold flex items-center gap-2 mb-2"><Icon name="utensils" className="text-orange-600"/> 満願寺・金時茶屋</h3>
+                                    <p className="text-sm text-stone-600">土日祝限定の手打ち蕎麦。13:00前には売り切れることがあります。</p>
+                                </div>
+                                <div className="bg-white rounded-2xl p-5 border border-stone-200 shadow-sm">
+                                    <h3 className="font-bold flex items-center gap-2 mb-2"><Icon name="mountain" className="text-stone-600"/> 石切山の眺望</h3>
+                                    <p className="text-sm text-stone-600">山頂からは大阪空港まで見渡せます。岩場に注意。</p>
+                                </div>
+                            </div>
+                        )}
+                    </main>
+
+                    {/* Progress Footer */}
+                    <footer className="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-md border-t p-4 px-6 flex justify-between items-center">
+                        <div>
+                            <div className="text-[10px] text-stone-400 font-bold">NEXT</div>
+                            <div className="text-sm font-bold">{activeIndex < SCHEDULE_DATA.length - 1 ? SCHEDULE_DATA[activeIndex+1].loc : "ゴール済み"}</div>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="w-24 h-2 bg-stone-200 rounded-full overflow-hidden">
+                                <div className="h-full bg-orange-600" style={{ width: `${((activeIndex + 1) / SCHEDULE_DATA.length) * 100}%` }} />
+                            </div>
+                            <span className="text-xs font-mono font-bold">{Math.round(((activeIndex + 1) / SCHEDULE_DATA.length) * 100)}%</span>
+                        </div>
+                    </footer>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
